@@ -1,3 +1,4 @@
+<<<<<<< HEAD
 # Find the Fork: an AI maths tutor that follows the student's own reasoning
 
 A Class 10 student uploads a photo of a maths question and their handwritten attempt. The tutor turns
@@ -150,3 +151,7 @@ solutions than the line before it", without saying which one.
 [NVIDIA NeMo Guardrails](https://github.com/NVIDIA-NeMo/Guardrails) (input/output rails), [SymPy](https://www.sympy.org) (maths checking),
 [Groq](https://groq.com) API with Qwen 3.8 27B (vision + text), [Requests](https://requests.readthedocs.io),
 [Pillow](https://python-pillow.org) (photo annotation), [python-dotenv](https://github.com/theskumar/python-dotenv).
+=======
+# Math_Guide
+An AI-powered math tutor for 10th-grade students that builds and compares reasoning graphs of student queries and optimal solutions to identify gaps and provide guided hints, helping students solve problems independently rather than simply revealing answers.
+>>>>>>> 434bc6f65a5773d4d131ff87ad4b9c78ff0cc019
