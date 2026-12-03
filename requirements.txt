@@ -1,0 +1,6 @@
+streamlit>=1.40,<2
+sympy>=1.12
+requests>=2.31
+python-dotenv>=1.0
+pillow>=10
+nemoguardrails>=0.24

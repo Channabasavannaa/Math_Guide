@@ -1,0 +1,20 @@
+# NeMo Guardrails configuration for the tutor.
+# Groq has an OpenAI-compatible API, so NeMo talks to it with its built-in "openai" engine
+# (no LangChain needed). The model and URL are replaced at runtime with the values from .env,
+# so the tutor and its guardrails always use the same model.
+models:
+  - type: main
+    engine: openai
+    model: qwen/qwen3.8-27b
+    api_key_env_var: GROQ_API_KEY
+    parameters:
+      base_url: https://api.groq.com/openai/v1
+      reasoning_effort: none        # fast yes/no answers, no long thinking
+
+rails:
+  input:
+    flows:
+      - self check input          # runs on free-text chat messages from the student
+  output:
+    flows:
+      - self check output         # runs on every hint / reply before the student sees it
