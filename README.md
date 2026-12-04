@@ -8,7 +8,7 @@ line by line, finds where their thinking broke, and helps them fix it themselves
 over the solution.
 
 🎥 **Demo video:**  [seekhomathtutor.streamlit.app.demo](https://drive.google.com/file/d/1GbayR4jpAZcnIm8OWvy0Yfl7MOthMKqJ/view?usp=sharing)
-🌐 **Live app:** [seekhomathtutor.streamlit.app](https://seekhomathtutor.streamlit.app/)
+🌐 **Live app:** [seekhomathtutor.streamlit.app](https://mathguide-m9t9ak7ctojr9cshlrzcau.streamlit.app/)
 
 ---
 
