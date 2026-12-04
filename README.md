@@ -9,7 +9,6 @@ over the solution.
 
 🎥 **Demo video:** _add link_
 🌐 **Live app:** _add link_
-📖 **Design decisions:** [HOW_IT_WORKS.md](HOW_IT_WORKS.md)
 
 ---
 
