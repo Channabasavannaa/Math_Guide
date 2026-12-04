@@ -210,6 +210,7 @@ Problem: {question}
      "bridge": ["up to 4 short lines leading from the student's last valid line to the answer,
                  in the student's own method; the first one is the corrected line"],
      "hint": "the FIRST hint for the student: point at that exact line (say which step) and ask them
-              to look at it again, in 1-2 sentences, warm and specific to what they wrote. Do NOT say
+              to look at it again, in 1-2 sentences, warm and specific to what they wrote. Call it "step N",
+              never "SN". Do NOT say
               what is wrong and do NOT give the corrected line or the answer."
    }}"""

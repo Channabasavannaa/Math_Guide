@@ -25,7 +25,7 @@ from .hints import LEVELS, REVEAL, HintState
 from .llm import LLM, LLMError
 from .mathparse import (Statement, compact, parse_statement, question_mode,
                         strip_command)
-from .verifier import (Verdict, _finite_list, check_step, is_final,
+from .verifier import (Verdict, _finite_list, check_expression_step, check_step, is_final,
                        pick_variable, solution_set)
 
 STUCK = re.compile(r"^\s*(\?+|idk|i\s*don'?t\s*know|no\s*idea|help|hint|hint\s*please|give\s*(me\s*)?a\s*hint|need\s*help|stuck|i'?m\s*stuck|pata\s*nahi|"
@@ -227,6 +227,7 @@ class TutorSession:
         # --- walk the chain; SymPy has the last word on lines it can read
         self.break_idx, self.photo_anchor = None, -1
         prev = self.q_stmt
+        prev_text = self.question_math
         for i, st in enumerate(self.steps):
             st.status, st.route, st.ref_match, st.note = "unchecked", "", None, ""
             item = by_line.get(i, {})
@@ -237,17 +238,23 @@ class TutorSession:
                 v = check_step(prev, stmt, self.mode, self.var)
                 if v.status == "unknown":
                     v = None
+            num = None
+            if v is None and not self._sympy_ok():
+                num = self._numeric_check(prev_text, st.math)
+                if num is not None:
+                    stmt, v = num[0], Verdict("valid", "equal", checked_by="sympy")
             if v is None:
                 if kind == "note":
                     st.status, st.checked_by = "note", "model"
                     continue
                 v = Verdict("valid" if item.get("valid") else "broken", "model_judgement", "", checked_by="model")
             st.stmt, st.checked_by, st.reason = stmt, v.checked_by, v.reason
-            st.model_says_final = bool(item.get("is_final"))
+            st.model_says_final = num[1] if num is not None else bool(item.get("is_final"))
             if v.status == "valid":
                 st.status = "valid"
                 self.photo_anchor = i
                 prev = stmt or prev
+                prev_text = st.math
                 if self._is_final(st):
                     self.steps = self.steps[: i + 1]
                     break
@@ -297,6 +304,34 @@ class TutorSession:
     def _sympy_ok(self) -> bool:
         return self.q_stmt is not None and (self.mode == "expression" or self.var is not None)
 
+    @staticmethod
+    def _numeric(text: str) -> Statement | None:
+        """A line that is only numbers (e.g. "= 5/4 + 16/3 - 1" or "= 67/12"), or None."""
+        st = parse_statement(text or "", "expression")
+        if st is None or st.free_symbols():
+            return None
+        return st
+
+    def _numeric_check(self, prev_text: str, line: str):
+        """Even when SymPy can't read the problem (trigonometry, a proof), two number-only lines in a
+        row can be compared exactly. Returns (stmt, is_final) if `line` equals the previous line, else None."""
+        a, b = self._numeric(prev_text), self._numeric(line)
+        if a is None or b is None:
+            return None
+        try:
+            if check_expression_step(a, b).status != "valid":
+                return None
+        except Exception:
+            return None
+        final = self._numeric(self.final_math or "")
+        is_last = False
+        if final is not None:
+            try:
+                is_last = is_final(b, "expression", None, final, self.final_math)
+            except Exception:
+                is_last = False
+        return b, is_last
+
     def _check(self, prev_stmt, prev_text: str, line: str) -> tuple[Statement | None, Verdict, str, bool]:
         """Check one line against the previous valid line. Returns (stmt, verdict, kind, model_final)."""
         stmt = parse_statement(line, self.mode) if self._sympy_ok() else None
@@ -304,6 +339,10 @@ class TutorSession:
             v = check_step(prev_stmt, stmt, self.mode, self.var)
             if v.status != "unknown":
                 return stmt, v, "step", False
+        if not self._sympy_ok():
+            num = self._numeric_check(prev_text, line)
+            if num is not None:  # same value as the previous line: certainly a valid step, no AI call
+                return num[0], Verdict("valid", "equal", checked_by="sympy"), "step", num[1]
         # fall back to the model
         data = self.llm.json("judge_step", P.JUDGE_STEP.format(
             question=self.question_math, previous=prev_text, line=line), temperature=0.0)
@@ -538,7 +577,16 @@ class TutorSession:
         self.hint_texts.append(text)
         self._say(text, level=level, kind="hint")
 
+    @staticmethod
+    def _tidy(text: str) -> str:
+        """The AI sees lines labelled S1, S2…; students should read 'step 6', not 'S6'."""
+        text = re.sub(r"\b(?:line|step)\s+S(\d+)\b", r"step \1", text, flags=re.I)
+        return re.sub(r"\bS(\d+)\b", r"step \1", text)
+
     def _hint_text(self, level: int) -> str:
+        return self._tidy(self._hint_text_raw(level))
+
+    def _hint_text_raw(self, level: int) -> str:
         if level == 0 and self.first_hint:
             text, self.first_hint = self.first_hint, None
             if not leaks_answer(text, 0, REVEAL, self.final_math, self.var_name,
@@ -601,7 +649,7 @@ class TutorSession:
             explanation += f"\n\nCorrected step {self.target['n']}: `{corrected}`"
         self.revealed = True
         self.hint_texts.append(explanation)
-        self._say(explanation, level=REVEAL, kind="hint")
+        self._say(self._tidy(explanation), level=REVEAL, kind="hint")
         self.cont.append(step)
         d["bridge"] = d["bridge"][1:]
         if is_last:
@@ -757,7 +805,8 @@ class TutorSession:
         try:
             stmt, v, kind, model_final = self._check(anchor_stmt, anchor_text, text)
         except LLMError as e:
-            self._say(f"Sorry, I couldn't check that just now ({e}). Please try again.")
+            self._log(f"line check failed: {e}")  # full details in the 'Behind the scenes' panel
+            self._say("Sorry, I couldn't check that line just now. Please send it again.")
             return
 
         if kind == "note":
@@ -852,7 +901,7 @@ class TutorSession:
         if not reply or leaks_answer(reply, 0, REVEAL, self.final_math, self.var_name, corrected, self.question_math) \
                 or not self._safe_to_show(reply):
             reply = "Good question. Look at the last hint again and try writing the line, or press **I'm stuck** for a bigger hint."
-        self._say(reply)
+        self._say(self._tidy(reply))
 
     # ------------------------------------------------------------------ finish + check question
     def _finish(self, already_announced: bool = False) -> None:

@@ -42,10 +42,11 @@ MAX_LEN = 200
 
 _UNICODE = {
     "−": "-", "–": "-", "—": "-", "×": "*", "·": "*", "∙": "*", "÷": "/",
-    "²": "^2", "³": "^3", "√": "sqrt ", "π": "pi", "＝": "=", "：": ":",
+    "²": "^2", "³": "^3", "°": " deg", "√": "sqrt ", "π": "pi", "＝": "=", "：": ":",
     "[": "(", "]": ")", "{": "(", "}": ")",
 }
 _LEADING = re.compile(r"^\s*(?:=>|⇒|→|->|∴|(?:therefore|hence|so|thus|now)\b)\s*[,:]?\s*", re.I)
+_NOT_FOR_SYMPY = re.compile(r"(sin|cos|tan|cot|sec|cosec|csc|log|ln|theta|alpha|beta|deg)", re.I)
 _ALT_SPLIT = re.compile(r"\s*(?:\bor\b|\band\b|,|;)\s*", re.I)
 
 
@@ -72,6 +73,10 @@ def safe_parse(s: str, evaluate: bool = True):
     """Parse one expression (no '=') or return None."""
     s = (s or "").strip()
     if not s or len(s) > MAX_LEN or not _ALLOWED_CHARS.match(s):
+        return None
+    # Trigonometry, logs and degrees: SymPy would misread "sin 60" as s*i*n*60 (and degrees as
+    # radians), so these lines are left to the AI checker instead.
+    if _NOT_FOR_SYMPY.search(s):
         return None
     # block huge powers such as 9^999 or 10^10^10
     if "**" in s or re.search(r"\^\s*\(?\s*-?\d{3,}", s) or re.search(r"\^[^+\-*/=()]*\^", s):

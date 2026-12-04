@@ -52,6 +52,15 @@ def new_session(offline: bool) -> TutorSession:
     return t
 
 
+def stretch(fn, *args, **kwargs):
+    """Full-width widget. Newer Streamlit uses width="stretch"; older versions use
+    use_container_width=True (now deprecated)."""
+    try:
+        return fn(*args, width="stretch", **kwargs)
+    except TypeError:
+        return fn(*args, **kwargs)
+
+
 def run_safely(fn, *args, **kwargs):
     """Run a tutor action. Errors are saved and shown after the page reloads
     (showing them directly would be wiped by st.rerun())."""
@@ -147,7 +156,7 @@ with st.sidebar:
         st.caption(f"🤖 Model: {MODEL_NAME} on Groq"
                    + (f" · text: {TEXT_MODEL}" if TEXT_MODEL != MODEL_NAME else ""))
         st.caption(f"🛡️ NeMo Guardrails: {get_guard()[1]}")
-    if st.button("↺ Start over", use_container_width=True):
+    if stretch(st.button, "↺ Start over"):
         st.session_state.pop("tutor", None)
         st.session_state.upload_round = st.session_state.get("upload_round", 0) + 1
         st.rerun()
@@ -182,7 +191,7 @@ if t is None or t.phase == "upload":
         st.markdown("**Or try a sample student**")
         sample = None
         for key, fx in FIXTURES.items():
-            if st.button(fx["title"], use_container_width=True, key=f"sample_{key}"):
+            if stretch(st.button, fx["title"], key=f"sample_{key}"):
                 sample = key
     image = mime = None
     if sample:
@@ -210,18 +219,18 @@ if t.phase == "confirm":
         st.info("🛡️ " + w)
     c1, c2 = st.columns([2, 3])
     with c1:
-        st.image(t.image, use_container_width=True)
+        stretch(st.image, t.image)
     with c2:
         q_text = st.text_input("Question (as written)", tr["question_text"])
         q_math = st.text_input("Question (maths)", tr["question_math"] or tr["question_text"],
                                help="Plain maths: ^ for powers, sqrt() for roots.")
         rows = [{"Line as written": s["as_written"], "Maths": s["math"],
                  "Read confidence": "⚠️ check" if s["confidence"] < 0.7 else "ok"} for s in tr["steps"]]
-        edited = st.data_editor(rows, num_rows="dynamic", use_container_width=True, key="steps_editor",
+        edited = stretch(st.data_editor, rows, num_rows="dynamic", key="steps_editor",
                                 column_config={"Read confidence": st.column_config.TextColumn(disabled=True)})
         if hasattr(edited, "to_dict"):  # a DataFrame, depending on the Streamlit version
             edited = edited.to_dict("records")
-        if st.button("✅ Looks right, check my working", type="primary"):
+        if stretch(st.button, "✅ Looks right, check my working", type="primary"):
             boxes = [s.get("box") for s in tr["steps"]]
             out_rows = []
             for i, r in enumerate(edited):
@@ -245,7 +254,7 @@ try:
 except TypeError:  # older Streamlit without container keys
     map_card = st.container(border=True)
 with map_card:
-    st.graphviz_chart(build_dot(t), use_container_width=True)
+    stretch(st.graphviz_chart, build_dot(t))
     st.markdown(
         '<div class="legend">'
         '<span><i style="background:#DCFCE7;border:1px solid #16A34A"></i>correct</span>'
@@ -272,7 +281,7 @@ with left:
         if t.break_idx is not None and not t.cont and t.phase == "tutor":
             box = t.steps[t.break_idx].box
         if t.image:
-            st.image(highlight(t.image, box), caption="Your page" + (" (the line to look at is marked)" if box else ""),
+            stretch(st.image, highlight(t.image, box), caption="Your page" + (" (the line to look at is marked)" if box else ""),
                      use_container_width=True)
         with st.expander("Line-by-line check", expanded=t.phase == "done"):
             for i, s in enumerate(t.steps):
@@ -331,7 +340,7 @@ with right:
         b1, b2 = st.columns([1, 2])
         with b1:
             label = "Show me the corrected line" if t.hint.level + 1 >= REVEAL else "I'm stuck 🙋"
-            if st.button(label, use_container_width=True):
+            if stretch(st.button, label):
                 run_with_progress("Thinking of an easier hint…", t.ask_hint)
                 st.rerun()
         with b2:
@@ -362,7 +371,7 @@ with right:
         c[1].metric("Wrong tries", s["wrong attempts"])
         c[2].metric("Corrected line shown", "yes" if s["corrected step shown"] else "no")
         c[3].metric("Check question", s["check question"] or "not needed")
-        if st.button("Try another problem", type="primary"):
+        if stretch(st.button, "Try another problem", type="primary"):
             st.session_state.pop("tutor", None)
             st.session_state.upload_round = st.session_state.get("upload_round", 0) + 1
             st.rerun()

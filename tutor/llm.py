@@ -47,7 +47,7 @@ class LLM:
 # request that doesn't set a limit asks for the model's maximum, which is rejected at once.
 MAX_TOKENS = {
     "transcribe": 900, "reference": 600, "analyse": 950, "judge_chain": 500, "diagnose": 450,
-    "judge_step": 150, "hint": 220, "respond": 180, "check_question": 160,
+    "judge_step": 300, "hint": 300, "respond": 250, "check_question": 250,
 }
 
 
@@ -99,11 +99,13 @@ class GroqLLM(LLM):
         if model.startswith("openai/gpt-oss"):
             budget = min(budget * 2, 1000)  # its (hidden) reasoning also uses output tokens
         last_err = None
+        json_mode = self.json_mode   # may be switched off for this call only
+        bad_json = 0
         for attempt in range(len(self.WAITS) + 3):
             body = {"model": model, "temperature": temperature,
                     "max_completion_tokens": budget,
                     "messages": [{"role": "system", "content": SYSTEM}, {"role": "user", "content": content}]}
-            if self.json_mode:
+            if json_mode:
                 body["response_format"] = {"type": "json_object"}
             if effort and model not in self.no_reasoning_params:
                 body["reasoning_effort"] = effort
@@ -133,8 +135,17 @@ class GroqLLM(LLM):
                 self.no_reasoning_params.add(model)  # this model doesn't take the reasoning settings
                 continue
             if r.status_code == 400 and self.json_mode and "response_format" in text:
-                self.json_mode = False  # the prompt still asks for JSON
+                self.json_mode = json_mode = False  # the prompt still asks for JSON
                 continue
+            if r.status_code == 400 and ("json_validate_failed" in text or "failed to generate json" in text):
+                # Groq rejected the model's reply as broken JSON. Retry once as is, then once
+                # without Groq's JSON check (our own parser can often repair the reply).
+                bad_json += 1
+                self.notes.append(f"{task}: model wrote broken JSON, retrying ({bad_json})")
+                if bad_json >= 2:
+                    json_mode = False
+                if bad_json <= 3:
+                    continue
             if r.status_code == 429 and attempt < len(self.WAITS):
                 try:
                     wait = float(r.headers.get("retry-after", "")) + 0.5
