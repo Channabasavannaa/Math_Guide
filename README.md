@@ -7,7 +7,7 @@ This app does that. A Class 10 student uploads a photo of their working. The tut
 line by line, finds where their thinking broke, and helps them fix it themselves. It never just hands
 over the solution.
 
-🎥 **Demo video:** _add link_
+🎥 **Demo video:**  [seekhomathtutor.streamlit.app.demo](https://drive.google.com/file/d/1GbayR4jpAZcnIm8OWvy0Yfl7MOthMKqJ/view?usp=sharing)
 🌐 **Live app:** [seekhomathtutor.streamlit.app](https://seekhomathtutor.streamlit.app/)
 
 ---
